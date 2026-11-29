@@ -117,12 +117,21 @@ export function Saudacao({ nome, versiculo, licao, className }: SaudacaoProps) {
 
         <div className="glass-panel flex flex-col justify-center rounded-2xl px-5 py-4">
           <p className="text-[0.64rem] uppercase tracking-[0.18em] text-brand-200/50">
-            Próxima lição · Adultos
+            Lição da semana · Adultos
           </p>
-          <p className="mt-1.5 font-serif text-[0.95rem] leading-snug text-white">
-            {licao.numero}. {licao.titulo}
+          {licao.situacao === "sem-cadastro" ? (
+            <p className="mt-1.5 text-[0.88rem] leading-snug text-gold-200/90">{licao.titulo}</p>
+          ) : (
+            <p className="mt-1.5 font-serif text-[0.95rem] leading-snug text-white">
+              {licao.numero}. {licao.titulo}
+            </p>
+          )}
+          <p className="mt-1 text-[0.72rem] text-brand-200/50">
+            {licao.domingo && (
+              <>{`${licao.domingo.slice(8, 10)}/${licao.domingo.slice(5, 7)}`} · </>
+            )}
+            {licao.revista}
           </p>
-          <p className="mt-1 text-[0.72rem] text-brand-200/50">{licao.revista}</p>
         </div>
       </div>
     </motion.header>

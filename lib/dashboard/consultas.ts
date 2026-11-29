@@ -2,6 +2,13 @@ import { Prisma } from "@prisma/client";
 import { prisma, temBanco } from "@/lib/prisma";
 import { calcularDestaque, inicioDoMes, inicioDoTrimestre } from "./destaque";
 import { congregacaoDestaquePorIDI } from "@/lib/relatorios/metricasCongregacoes";
+import {
+  chaveDoTrimestre,
+  licaoDoCalendario,
+  proximoDomingo,
+  rotuloDaChave,
+  trimestreDoCalendario,
+} from "@/lib/ebd/calendarioCpad";
 import type {
   Aniversariante,
   Atividade,
@@ -9,10 +16,9 @@ import type {
   DadosPainel,
   Destaque,
   Destaques,
-  Estrutura,
   Indicador,
   Lider,
-  PontoFrequencia,
+  ResumoDomingo,
   TipoAtividade,
   TipoCompromisso,
 } from "./tipos";
@@ -169,47 +175,6 @@ async function lerIndicadores(domingo: Date, recorte: Recorte): Promise<Indicado
  * Estrutura: pessoas, cargos, classes, congregacoes
  * ------------------------------------------------------------------ */
 
-async function lerEstrutura(recorte: Recorte): Promise<Estrutura> {
-  /*
-   * Pessoa não tem congregação — o CARGO é que tem.
-   *
-   * Uma pessoa pode ser Professora numa congregação e Secretária noutra, e
-   * continua sendo uma pessoa só. Por isso o recorte entra pelos vínculos: são
-   * as pessoas que exercem ALGUMA função nas congregações permitidas.
-   */
-  const daCongregacao = recorte ? { cargos: { some: { congId: recorte, ativo: true } } } : {};
-
-  const [pessoas, cargosOcupados, acumulam, classes, congregacoes, revisar] = await Promise.all([
-    prisma.pessoa.count({ where: { ativo: true, ...daCongregacao } }),
-    prisma.pessoaCargo.count({ where: { ativo: true, congId: recorte } }),
-    // Quantas pessoas exercem mais de uma funcao. E este numero que explica por
-    // que "pessoas" e "cargos" nao batem — sem ele, a diferenca parece erro.
-    prisma.pessoaCargo
-      .groupBy({
-        by: ["pessoaId"],
-        where: { ativo: true, congId: recorte },
-        _count: { _all: true },
-      })
-      .then((linhas) => linhas.filter((l) => l._count._all > 1).length),
-    prisma.classe.count({ where: { ativa: true, congId: recorte } }),
-    // So congregacoes que de fato tem alguma coisa: o model foi DERIVADO dos
-    // congId encontrados no export, e duas delas (11 e 14) nao tem classe nem
-    // aluno nenhum. Conta-las infla o numero com congregacao vazia.
-    prisma.congregacao.count({
-      where: {
-        id: recorte,
-        OR: [{ classes: { some: {} } }, { alunos: { some: {} } }],
-      },
-    }),
-    // "A conferir" é sempre do campo: uma possível duplicata entre duas pessoas
-    // de congregações diferentes é justamente o caso que o recorte esconderia
-    // de todo mundo, ficando sem ninguém para resolver.
-    prisma.pessoa.count({ where: { revisar: true } }),
-  ]);
-
-  return { pessoas, cargosOcupados, acumulam, classes, congregacoes, revisar };
-}
-
 /* ------------------------------------------------------------------ *
  * Lideranca do campo
  * ------------------------------------------------------------------ */
@@ -262,103 +227,118 @@ async function lerLideranca(): Promise<Lider[]> {
  * Frequencia mensal
  * ------------------------------------------------------------------ */
 
-async function lerFrequencia(hoje: Date, recorte: Recorte): Promise<PontoFrequencia[]> {
-  const inicio = new Date(Date.UTC(hoje.getFullYear(), hoje.getMonth() - 11, 1));
-  const soFrequencias = recorteSql(Prisma.sql`f."congId"`, recorte);
-  const soVisitantes = recorteSql(Prisma.sql`v."congId"`, recorte);
-
-  /*
-   * MEDIA POR DOMINGO, e nao soma do mes.
-   *
-   * A soma parece o numero obvio e esta errada para este grafico. Junho tem
-   * 585 presencas registradas — mas em quatro ou cinco domingos. Colocada ao
-   * lado dos 291 matriculados, a soma sugere que compareceu o dobro da igreja,
-   * quando na verdade foram ~146 pessoas por domingo.
-   *
-   * Dividindo pelo numero de domingos que tiveram chamada, a serie passa a
-   * responder "quantos vem num domingo tipico", que e comparavel com o total de
-   * matriculados e e a pergunta que a secretaria realmente faz.
-   *
-   * `NULLIF(...,0)` evita divisao por zero em mes sem chamada nenhuma;
-   * `COALESCE` transforma o NULL resultante em 0.
-   *
-   * Uma consulta agregada, e nao doze: a tabela cresce ~2.600 linhas por ano, e
-   * um laco de doze consultas viraria doze varreduras. O `date_trunc` resolve no
-   * banco, que e onde os indices estao.
-   */
-  const linhas = await prisma.$queryRaw<Array<{ mes: Date; presentes: bigint; visitantes: bigint }>>`
-    WITH meses AS (
-      SELECT generate_series(${inicio}::date, date_trunc('month', now())::date, '1 month') AS mes
-    )
-    SELECT
-      m.mes,
-      COALESCE((
-        SELECT round(
-          count(*) FILTER (WHERE f.presente)::numeric
-          / NULLIF(count(DISTINCT f.data), 0)
-        )
-        FROM "Frequencias" f
-        WHERE date_trunc('month', f.data) = m.mes${soFrequencias}
-      ), 0) AS presentes,
-      COALESCE((
-        SELECT round(
-          count(*)::numeric / NULLIF(count(DISTINCT v.data), 0)
-        )
-        FROM "Visitantes" v
-        WHERE date_trunc('month', v.data) = m.mes${soVisitantes}
-      ), 0) AS visitantes
-    FROM meses m
-    ORDER BY m.mes
-  `;
-
-  const matriculados = await prisma.aluno.count({ where: { ativo: true, congId: recorte } });
-
-  return linhas.map((l) => ({
-    mes: MESES[new Date(l.mes).getUTCMonth()],
-    presentes: Number(l.presentes),
-    visitantes: Number(l.visitantes),
-    // O cadastro nao guarda historico de matricula: nao da para saber quantos
-    // alunos existiam em marco. O total atual e a unica referencia honesta, e
-    // por isso a serie e uma linha reta tracejada — um "teto", nao uma medicao.
-    matriculados,
-  }));
-}
-
 /* ------------------------------------------------------------------ *
  * Resto do painel
  * ------------------------------------------------------------------ */
 
+function separarTitulo(bruto: string): { numero: number | null; titulo: string } {
+  const achado = /li[çc][ãa]o\s*0*(\d+)\s*[:\-–]?\s*/i.exec(bruto);
+  if (!achado) return { numero: null, titulo: bruto };
+  const titulo = bruto.slice(achado.index + achado[0].length).trim();
+  return { numero: Number(achado[1]), titulo: titulo || bruto };
+}
+
 /**
- * Arruma a licao para exibicao.
+ * A lição de Adultos do domingo desta semana — que avança SOZINHA.
  *
- * O titulo vem do sistema antigo ja com o numero embutido — "Lição 05: Cristo
- * entre os Filósofos". Como a tela mostra o numero num campo proprio, deixar o
- * titulo intacto produziria "Lição 5 — Lição 05: Cristo entre…".
+ * ============================================================================
+ * TRÊS FONTES, NESTA ORDEM
  *
- * O numero sai do TITULO, e nao do campo `trim`: `trim` guarda o trimestre
- * ("3T"), e le-lo como numero da 3 em toda licao do trimestre — a lição 5, a 6
- * e a 7 apareceriam todas como "Lição 3".
+ *   1. `Licoes` — o que a secretaria cadastrou para este domingo. Sempre vence.
+ *   2. O calendário CPAD embutido (lib/ebd/calendarioCpad.ts) — a lição de
+ *      Adultos é a mesma no Brasil inteiro, então o sistema sabe qual é sem
+ *      ninguém digitar.
+ *   3. Nenhuma das duas: o card diz que o trimestre não foi cadastrado e
+ *      oferece o cadastro.
+ *
+ * O QUE NÃO SE FAZ MAIS: cair na "última lição cadastrada". Era assim antes,
+ * e em novembro o painel ainda anunciava a Lição 13 do 3º trimestre como se
+ * fosse a de domingo.
+ *
+ * O domingo é o DESTA semana — hoje, se for domingo; senão, o próximo. O
+ * painel aberto na quarta mostra a lição para a qual a classe se prepara, não
+ * a que já passou. A lição é a mesma em todo o campo: não se recorta.
+ * ============================================================================
+ *
+ * O número sai do TÍTULO ("Lição 05: Cristo entre…"), e não do campo `trim`,
+ * que guarda o trimestre ("3T") — lido como número, daria 3 em toda lição.
  */
-function separarLicao(licao: { titulo: string; trim: string; tipoClasse: string } | null) {
-  if (!licao) {
-    return { numero: 0, titulo: "Sem lição cadastrada para este domingo", revista: "—" };
+async function lerLicaoDaSemana(hoje: Date): Promise<ResumoDomingo["licao"]> {
+  const domingo = proximoDomingo(soData(hoje).toISOString().slice(0, 10));
+  const chave = chaveDoTrimestre(domingo);
+  const [, q, ano] = /^([1-4])T-(\d{4})$/.exec(chave)!;
+  const calendario = trimestreDoCalendario(chave);
+
+  const [cadastradas, revista] = await Promise.all([
+    prisma.licao.findMany({
+      where: { tipoClasse: "adultos", ano: Number(ano), trim: `${q}T` },
+      orderBy: [{ data: "asc" }, { id: "asc" }],
+      select: { data: true, titulo: true },
+    }),
+    // O tema que a secretaria gravou, se houver. Se a tabela não existir num
+    // banco antigo, o tema vem do calendário.
+    prisma.trimestreRevista.findUnique({ where: { trimestre: chave }, select: { tema: true } }).catch(() => null),
+  ]);
+
+  const tema = revista?.tema?.trim() || calendario?.tema || null;
+  const revistaRotulo = `Adultos — ${q}º Trimestre`;
+
+  // Uma por domingo: o sistema antigo tem domingos com a lição repetida.
+  const porDomingo = new Map<string, string>();
+  for (const l of cadastradas) {
+    const dia = l.data.toISOString().slice(0, 10);
+    if (!porDomingo.has(dia)) porDomingo.set(dia, l.titulo);
+  }
+  const dias = [...porDomingo.keys()];
+  const i = dias.indexOf(domingo);
+  const doCalendario = licaoDoCalendario(domingo);
+
+  if (i >= 0) {
+    const { numero, titulo } = separarTitulo(porDomingo.get(domingo)!);
+    const seguinteDia = dias[i + 1];
+    const seguinte = seguinteDia ? separarTitulo(porDomingo.get(seguinteDia)!) : null;
+    return {
+      situacao: "ok",
+      fonte: "cadastro",
+      numero: numero ?? i + 1,
+      titulo,
+      revista: revistaRotulo,
+      domingo,
+      total: Math.max(dias.length, calendario?.titulos.length ?? 0),
+      tema,
+      trimestre: rotuloDaChave(chave),
+      proxima: seguinte
+        ? { numero: seguinte.numero ?? i + 2, titulo: seguinte.titulo, domingo: seguinteDia! }
+        : doCalendario?.proxima ?? null,
+    };
   }
 
-  const achado = /li[çc][ãa]o\s*0*(\d+)\s*[:\-–]?\s*/i.exec(licao.titulo);
-  const numero = achado ? Number(achado[1]) : 0;
-  const titulo = achado ? licao.titulo.slice(achado.index + achado[0].length).trim() : licao.titulo;
-
-  const trimestre = /^(\d)T$/i.exec(licao.trim);
-  const categoria = licao.tipoClasse
-    ? licao.tipoClasse[0].toUpperCase() + licao.tipoClasse.slice(1)
-    : "";
+  if (doCalendario) {
+    return {
+      situacao: "ok",
+      fonte: "calendario",
+      numero: doCalendario.numero,
+      titulo: doCalendario.titulo,
+      revista: revistaRotulo,
+      domingo,
+      total: doCalendario.total,
+      tema,
+      trimestre: rotuloDaChave(chave),
+      proxima: doCalendario.proxima,
+    };
+  }
 
   return {
-    numero,
-    titulo: titulo || licao.titulo,
-    revista: [categoria, trimestre ? `${trimestre[1]}º Trimestre` : licao.trim]
-      .filter(Boolean)
-      .join(" — "),
+    situacao: "sem-cadastro",
+    fonte: null,
+    numero: 0,
+    titulo: `Lições do ${rotuloDaChave(chave)} ainda não cadastradas`,
+    revista: revistaRotulo,
+    domingo,
+    total: null,
+    tema,
+    trimestre: rotuloDaChave(chave),
+    proxima: null,
   };
 }
 
@@ -366,27 +346,8 @@ async function lerResumo(hoje: Date, domingo: Date, recorte: Recorte) {
   const inicio = soData(domingo);
   const hojeCivil = soData(hoje);
 
-  const [licao, licaoFallback, classesTotal, iniciadas, presentes, visitantes, professores] = await Promise.all([
-    /*
-     * A PRÓXIMA lição de ADULTOS — a que vem, não a que passou.
-     *
-     * O painel abre no meio da semana, e mostrar a lição do domingo que já
-     * passou não ajuda ninguém a se preparar. Então a busca é para a frente
-     * (`data >= hoje`) e fica na classe de adultos, que é a referência do campo.
-     * No domingo, `data >= hoje` já inclui a lição do próprio dia.
-     *
-     * A lição é a mesma em todo o campo — não se recorta por congregação.
-     */
-    prisma.licao.findFirst({
-      where: { data: { gte: hojeCivil }, tipoClasse: "adultos" },
-      orderBy: [{ data: "asc" }, { id: "asc" }],
-    }),
-    // Reserva: se o trimestre acabou e não há lição futura cadastrada, mostra a
-    // última de adultos em vez de deixar o card vazio.
-    prisma.licao.findFirst({
-      where: { tipoClasse: "adultos" },
-      orderBy: [{ data: "desc" }, { id: "desc" }],
-    }),
+  const [licao, classesTotal, iniciadas, presentes, visitantes, professores] = await Promise.all([
+    lerLicaoDaSemana(hoje),
     prisma.classe.count({ where: { ativa: true, congId: recorte } }),
     prisma.frequencia
       .groupBy({ by: ["classeId"], where: { data: inicio, congId: recorte } })
@@ -405,7 +366,7 @@ async function lerResumo(hoje: Date, domingo: Date, recorte: Recorte) {
   ]);
 
   return {
-    licao: separarLicao(licao ?? licaoFallback),
+    licao,
     classesIniciadas: iniciadas,
     classesTotal,
     presentes,
@@ -692,14 +653,12 @@ export async function lerPainel(
   const recorte: Recorte =
     quem && quem.escopo === "congregacao" ? { in: quem.congIds } : undefined;
 
-  const [indicadores, estrutura, lideranca, frequencia, resumo, atividades, aniversariantes, agenda, destaques] =
+  const [indicadores, lideranca, resumo, atividades, aniversariantes, agenda, destaques] =
     await Promise.all([
       lerIndicadores(domingo, recorte),
-      lerEstrutura(recorte),
       // A liderança do campo NÃO se recorta: é institucional, e saber quem é o
       // Pastor Presidente é de toda a igreja, não de uma congregação.
       lerLideranca(),
-      lerFrequencia(hoje, recorte),
       lerResumo(hoje, domingo, recorte),
       lerAtividades(recorte),
       lerAniversariantes(hoje),
@@ -727,9 +686,7 @@ export async function lerPainel(
     },
     versiculo: await lerVersiculo(hoje),
     indicadores,
-    estrutura,
     lideranca,
-    frequencia,
     resumo,
     atividades,
     aniversariantes,

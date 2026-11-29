@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { BookMarked, CircleCheck, CircleDashed, Plus } from "lucide-react";
+import { BookMarked, CalendarRange, CircleCheck, CircleDashed, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -18,6 +18,7 @@ import { FormularioModal, type CampoForm } from "@/components/crud/FormularioMod
 import { useCrud } from "@/components/crud/useCrud";
 import { useAcesso } from "@/components/acesso/AcessoProvider";
 import { CATEGORIAS_DE_CLASSE, rotuloDaCategoria } from "@/lib/ebd/categorias";
+import { ModalTrimestre } from "@/components/licoes/ModalTrimestre";
 
 /**
  * Lições do trimestre, e o que cada classe já ministrou.
@@ -47,6 +48,15 @@ export default function LicoesPage() {
   const { aviso, limparAviso, recarga, gravar } = useCrud();
   const [criando, setCriando] = useState(false);
   const [emEdicao, setEmEdicao] = useState<Licao | null>(null);
+  const [cadastrandoTrimestre, setCadastrandoTrimestre] = useState(false);
+
+  // O card do Dashboard manda para cá com ?cadastrar=1 quando o trimestre
+  // ainda não tem lições: a janela já abre pronta.
+  useEffect(() => {
+    if (podeMexer && new URLSearchParams(window.location.search).get("cadastrar") === "1") {
+      setCadastrandoTrimestre(true);
+    }
+  }, [podeMexer]);
 
   const [ano, setAno] = useState<number | null>(null);
   const [trim, setTrim] = useState<string>("");
@@ -99,10 +109,16 @@ export default function LicoesPage() {
       >
         <div className="flex flex-wrap items-center gap-2">
           {podeMexer && (
-            <Button size="sm" onClick={() => setCriando(true)}>
-              <Plus className="h-4 w-4" />
-              Nova lição
-            </Button>
+            <>
+              <Button size="sm" onClick={() => setCadastrandoTrimestre(true)}>
+                <CalendarRange className="h-4 w-4" />
+                Cadastrar trimestre
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setCriando(true)}>
+                <Plus className="h-4 w-4" />
+                Nova lição
+              </Button>
+            </>
           )}
           <label className="flex h-10 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 text-[0.8rem]">
             <span className="shrink-0 text-brand-200/55">Ano</span>
@@ -140,7 +156,7 @@ export default function LicoesPage() {
       ) : dados.itens.length === 0 ? (
         <EstadoVazio
           mensagem={`Nenhuma lição cadastrada para ${ano}${trim ? ` no ${trim}` : ""}.`}
-          dica="As lições vêm da revista do trimestre, importadas do sistema antigo."
+          dica={podeMexer ? "Use “Cadastrar trimestre” para gravar os 13 títulos de uma vez." : "As lições vêm da revista do trimestre."}
         />
       ) : (
         <ul className="glass-panel divide-y divide-white/6 overflow-hidden rounded-2xl">
@@ -212,6 +228,20 @@ export default function LicoesPage() {
           })}
         </ul>
       )}
+
+      <ModalTrimestre
+        aberto={cadastrandoTrimestre}
+        aoFechar={() => setCadastrandoTrimestre(false)}
+        aoGravar={async (corpo) => {
+          const problema = await gravar("/api/licoes/trimestre", "POST", corpo);
+          if (!problema) {
+            const [q, a] = corpo.chave.split("T-");
+            setAno(Number(a));
+            setTrim(`${q}T`);
+          }
+          return problema;
+        }}
+      />
 
       <FormularioModal
         aberto={criando}

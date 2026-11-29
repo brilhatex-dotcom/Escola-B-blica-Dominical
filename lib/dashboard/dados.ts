@@ -5,10 +5,8 @@ import type {
   Compromisso,
   DadosPainel,
   Destaques,
-  Estrutura,
   Indicador,
   Lider,
-  PontoFrequencia,
   ResumoDomingo,
   Usuario,
 } from "./tipos";
@@ -68,21 +66,18 @@ const indicadores: Indicador[] = [
   },
 ];
 
-const frequencia: PontoFrequencia[] = [
-  { mes: "Fev", presentes: 176, matriculados: 298, visitantes: 9 },
-  { mes: "Mar", presentes: 189, matriculados: 305, visitantes: 12 },
-  { mes: "Abr", presentes: 201, matriculados: 309, visitantes: 15 },
-  { mes: "Mai", presentes: 194, matriculados: 312, visitantes: 11 },
-  { mes: "Jun", presentes: 207, matriculados: 316, visitantes: 18 },
-  { mes: "Jul", presentes: 213, matriculados: 320, visitantes: 16 },
-  { mes: "Ago", presentes: 218, matriculados: 323, visitantes: 14 },
-];
-
 const resumo: ResumoDomingo = {
   licao: {
+    situacao: "ok",
+    fonte: "calendario",
     numero: 6,
     titulo: "A fidelidade de Deus em meio às provações",
-    revista: "Lições Bíblicas — 3º Trimestre",
+    revista: "Adultos — 3º Trimestre",
+    domingo: null,
+    total: 13,
+    tema: null,
+    trimestre: "3º trimestre",
+    proxima: null,
   },
   classesIniciadas: 41,
   classesTotal: 53,
@@ -197,9 +192,7 @@ export async function painelDeExemplo(hoje = new Date()): Promise<DadosPainel> {
     usuario,
     versiculo: versiculoDoDia(hoje),
     indicadores,
-    estrutura,
     lideranca,
-    frequencia,
     resumo: {
       ...resumo,
       // A ultima sincronizacao e a UNICA informacao real aqui — vem do motor
@@ -214,22 +207,8 @@ export async function painelDeExemplo(hoje = new Date()): Promise<DadosPainel> {
 }
 
 /* ------------------------------------------------------------------ *
- * Estrutura e lideranca de exemplo
+ * Lideranca de exemplo
  * ------------------------------------------------------------------ */
-
-/**
- * Estes numeros SAO os reais, apurados do export: 47 textos distintos no campo
- * `prof` das classes viraram 54 pessoas (porque "Jéssica e Elisângela" e um
- * texto e duas pessoas), mais os 5 da lideranca. Nove delas acumulam funcao.
- */
-const estrutura: Estrutura = {
-  pessoas: 59,
-  cargosOcupados: 68,
-  acumulam: 9,
-  classes: 53,
-  congregacoes: 12,
-  revisar: 5,
-};
 
 /**
  * A hierarquia oficial do campo.
