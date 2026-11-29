@@ -2,11 +2,21 @@
 
 import { useState } from "react";
 import { createPortal } from "react-dom";
+import { Cormorant_Garamond } from "next/font/google";
 import { Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { LOGO_ALT, LOGO_HEIGHT, LOGO_SRC, LOGO_WIDTH } from "@/lib/brand";
+import { DRONE_POSTER } from "@/lib/media";
 import styles from "./certificado.module.css";
+
+const cormorant = Cormorant_Garamond({
+  subsets: ["latin"],
+  weight: ["600", "700"],
+  style: ["normal", "italic"],
+  variable: "--fonte-certificado",
+  display: "swap",
+});
 
 interface Aluno {
   nome: string;
@@ -33,6 +43,8 @@ export function ModeloCertificado({
   const textoPadrao = aluno ? `Pela dedicação ao estudo da Palavra de Deus e pela frequência de ${aluno.taxa.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% nas aulas da Escola Bíblica Dominical${aluno.classe === "Sem classe" ? "" : `, na classe ${aluno.classe}` }.` : "Em reconhecimento à dedicação ao ensino da Palavra de Deus e à contribuição para a formação cristã na Escola Bíblica Dominical.";
   const [corpo, setCorpo] = useState(textoPadrao);
   const [marcaPronta, setMarcaPronta] = useState(false);
+  const [fachadaCarregada, setFachadaCarregada] = useState(false);
+  const [erroFachada, setErroFachada] = useState(false);
   const [erroMarca, setErroMarca] = useState(false);
   const recorte = periodo && `${dataCurta(periodo.de)} a ${dataCurta(periodo.ate)}`;
   const nomeCongregacao = congregacao.trim();
@@ -40,7 +52,17 @@ export function ModeloCertificado({
 
   function documento(paraImprimir = false) {
     return (
-      <article className={styles.folha} aria-label="Certificado da Escola Bíblica Dominical">
+      <article className={`${styles.folha} ${cormorant.variable}`} aria-label="Certificado da Escola Bíblica Dominical">
+        {/* Imagem decorativa como elemento para aparecer também na impressão. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          className={styles.fachada}
+          src={DRONE_POSTER}
+          alt=""
+          hidden={erroFachada}
+          onLoad={paraImprimir ? () => setFachadaCarregada(true) : undefined}
+          onError={paraImprimir ? () => setErroFachada(true) : undefined}
+        />
         <div className={styles.moldura}>
           {/* O arquivo oficial é exibido com a proporção original. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -123,7 +145,11 @@ export function ModeloCertificado({
         {documento()}
         <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
           {erroMarca && <p role="alert" className="text-sm">O símbolo da IEADPE não carregou. Reabra a prévia para tentar de novo.</p>}
-          <Button disabled={!corpo.trim() || !nome.trim() || !marcaPronta || erroMarca} onClick={() => window.print()}>
+          {erroFachada && <p role="status" className="text-sm">A foto da fachada não carregou. A impressão usará o fundo marfim.</p>}
+          <Button
+            disabled={!corpo.trim() || !nome.trim() || !marcaPronta || erroMarca || (!fachadaCarregada && !erroFachada)}
+            onClick={async () => { await document.fonts.ready; window.print(); }}
+          >
             <Printer className="h-4 w-4" />
             Imprimir ou salvar PDF
           </Button>
