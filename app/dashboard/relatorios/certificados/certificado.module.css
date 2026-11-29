@@ -30,6 +30,10 @@
 .instituicao,
 .categoria,
 .detalhes,
+.assinaturas {
+  font-family: var(--font-sans);
+}
+
 .divisor {
   display: flex;
   align-items: center;
@@ -51,10 +55,6 @@
   height: .75cqw;
   border: 1px solid #b28c43;
   transform: rotate(45deg);
-}
-
-.assinaturas {
-  font-family: var(--font-sans);
 }
 
 .instituicao {
