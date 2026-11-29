@@ -1,0 +1,124 @@
+"use client";
+
+import { useState } from "react";
+import { createPortal } from "react-dom";
+import { Printer } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { LOGO_ALT, LOGO_HEIGHT, LOGO_SRC, LOGO_WIDTH } from "@/lib/brand";
+import styles from "./certificado.module.css";
+
+interface Aluno {
+  nome: string;
+  classe: string;
+  congregacao: string;
+  taxa: number;
+}
+
+function dataCurta(iso: string) {
+  return iso.split("-").reverse().join("/");
+}
+
+export function ModeloCertificado({
+  aluno,
+  periodo,
+  fechar,
+}: {
+  aluno?: Aluno;
+  periodo: { de: string; ate: string } | null;
+  fechar: () => void;
+}) {
+  const [nome, setNome] = useState(aluno?.nome ?? "");
+  const [congregacao, setCongregacao] = useState(aluno?.congregacao ?? "");
+  const [marcaPronta, setMarcaPronta] = useState(false);
+  const [erroMarca, setErroMarca] = useState(false);
+  const recorte = periodo && `${dataCurta(periodo.de)} a ${dataCurta(periodo.ate)}`;
+  const nomeCongregacao = congregacao.trim();
+  const local = nomeCongregacao && nomeCongregacao !== "—" ? nomeCongregacao : "";
+
+  function documento(paraImprimir = false) {
+    return (
+      <article className={styles.folha} aria-label="Certificado da Escola Bíblica Dominical">
+        <div className={styles.moldura}>
+          {/* O arquivo oficial é exibido com a proporção original. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            className={styles.marca}
+            src={LOGO_SRC}
+            alt={LOGO_ALT}
+            width={LOGO_WIDTH}
+            height={LOGO_HEIGHT}
+            onLoad={paraImprimir ? () => setMarcaPronta(true) : undefined}
+            onError={paraImprimir ? () => setErroMarca(true) : undefined}
+          />
+          <p className={styles.instituicao}>Escola Bíblica Dominical · Campo de Betânia, PE</p>
+          <h2 className={styles.titulo}>Certificado</h2>
+          <p className={styles.categoria}>{aluno ? "Frequência exemplar" : "Reconhecimento docente"}</p>
+          <p className={styles.introducao}>{aluno ? "Conferido a" : "Em homenagem a"}</p>
+          <p className={styles.nome}>{nome.trim() || "Nome do homenageado"}</p>
+          <p className={styles.motivo}>
+            {aluno
+              ? `Pela dedicação ao estudo da Palavra de Deus e pela frequência de ${aluno.taxa.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% nas aulas da Escola Bíblica Dominical${aluno.classe === "Sem classe" ? "" : `, na classe ${aluno.classe}` }.`
+              : "Em reconhecimento à dedicação ao ensino da Palavra de Deus e à contribuição para a formação cristã na Escola Bíblica Dominical."}
+          </p>
+          {(local || recorte) && (
+            <p className={styles.detalhes}>{[local && `Congregação ${local}`, recorte].filter(Boolean).join(" · ")}</p>
+          )}
+          <footer className={styles.assinaturas}>
+            <span>Supervisão da EBD</span>
+            <span>Secretaria da EBD</span>
+          </footer>
+        </div>
+      </article>
+    );
+  }
+
+  return (
+    <Dialog open onOpenChange={(aberto) => { if (!aberto) fechar(); }}>
+      <DialogContent className="max-w-4xl print:hidden">
+        <DialogHeader>
+          <DialogTitle>{aluno ? "Certificado do aluno" : "Certificado de reconhecimento docente"}</DialogTitle>
+          <DialogDescription>Confira a prévia antes de imprimir ou salvar como PDF.</DialogDescription>
+        </DialogHeader>
+        {!aluno && (
+          <div className="mb-4 grid gap-3 sm:grid-cols-2">
+            <label className="grid gap-1 text-sm">
+              Nome para o certificado
+              <input
+                value={nome}
+                onChange={(e) => setNome(e.target.value)}
+                maxLength={120}
+                required
+                className="rounded-lg border border-white/15 bg-brand-950 px-3 py-2"
+              />
+            </label>
+            <label className="grid gap-1 text-sm">
+              Congregação (opcional)
+              <input
+                value={congregacao}
+                onChange={(e) => setCongregacao(e.target.value)}
+                maxLength={100}
+                className="rounded-lg border border-white/15 bg-brand-950 px-3 py-2"
+              />
+            </label>
+          </div>
+        )}
+        {documento()}
+        <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
+          {erroMarca && <p role="alert" className="text-sm">O símbolo da IEADPE não carregou. Reabra a prévia para tentar de novo.</p>}
+          <Button disabled={!nome.trim() || !marcaPronta || erroMarca} onClick={() => window.print()}>
+            <Printer className="h-4 w-4" />
+            Imprimir ou salvar PDF
+          </Button>
+        </div>
+      </DialogContent>
+      {createPortal(
+        <div className={styles.impressao} aria-hidden="true">
+          <style>{`@media print { @page { size: A4 landscape; margin: 9mm; } }`}</style>
+          {documento(true)}
+        </div>,
+        document.body,
+      )}
+    </Dialog>
+  );
+}
