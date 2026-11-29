@@ -247,11 +247,12 @@ export default function CongregacoesPage() {
                 {editavel && (
                   <button
                     type="button"
+                    aria-expanded={gerindo === c.id}
                     onClick={() => setGerindo(gerindo === c.id ? null : c.id)}
-                    className="mt-3 flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[0.74rem] text-brand-200/70 transition-colors hover:border-gold-400/30 hover:text-gold-200"
+                    className="mt-3 flex items-center gap-1.5 rounded-full border border-gold-400/25 bg-gold-400/10 px-3 py-1.5 text-[0.74rem] text-gold-100 transition-colors hover:border-gold-400/30 hover:text-gold-200"
                   >
                     <UserCog className="h-3.5 w-3.5" />
-                    {gerindo === c.id ? "Concluir" : "Definir responsáveis"}
+                    {gerindo === c.id ? "Concluir" : "Editar responsáveis"}
                   </button>
                 )}
 
@@ -272,7 +273,7 @@ export default function CongregacoesPage() {
           <p className="text-[0.8rem] leading-relaxed text-brand-100/75">
             Nenhuma congregação tem dirigente cadastrado ainda. O sistema antigo não
             guardava essa informação — {editavel ? "use o botão " : "ela é atribuída pelo botão "}
-            <strong>Definir responsáveis</strong> em cada cartão (ou em{" "}
+            <strong>Editar responsáveis</strong> em cada cartão (ou em{" "}
             <strong>Administração → Hierarquia</strong>). É o mesmo vínculo que define
             quem enxerga cada congregação.
           </p>
