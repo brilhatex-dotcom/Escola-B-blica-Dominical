@@ -1,7 +1,7 @@
 .folha {
   container-type: inline-size;
-  padding: 2.25%;
-  background-color: #fbf8ef;
+  padding: 2%;
+  background-color: #fffdf7;
   color: #0b1f45;
   border: 1px solid #b28c43;
   text-align: center;
@@ -17,6 +17,8 @@
   min-height: 65cqw;
   padding: 3cqw 5cqw;
   border: 4px double #a17e37;
+  outline: 1px solid #d4bd88;
+  outline-offset: -9px;
 }
 
 .marca {
@@ -28,6 +30,29 @@
 .instituicao,
 .categoria,
 .detalhes,
+.divisor {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2cqw;
+  width: 24cqw;
+  margin-top: 2cqw;
+}
+
+.divisor::before,
+.divisor::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid #b28c43;
+}
+
+.divisor span {
+  width: .75cqw;
+  height: .75cqw;
+  border: 1px solid #b28c43;
+  transform: rotate(45deg);
+}
+
 .assinaturas {
   font-family: var(--font-sans);
 }
@@ -39,7 +64,8 @@
 
 .titulo {
   font-family: var(--font-display);
-  font-size: 8cqw;
+  font-size: 7.4cqw;
+  letter-spacing: .05em;
   font-weight: 700;
   line-height: 1.14;
   margin-top: 1cqw;
@@ -62,7 +88,8 @@
 }
 
 .nome {
-  font-size: 5.2cqw;
+  font-size: 5.5cqw;
+  font-style: italic;
   font-weight: 600;
   line-height: 1.16;
   margin: .7cqw 0 1.5cqw;
@@ -72,6 +99,7 @@
   max-width: 72cqw;
   font-size: 2.65cqw;
   line-height: 1.38;
+  white-space: pre-line;
 }
 
 .detalhes {
@@ -108,7 +136,7 @@
   }
 
   .impressao .folha {
-    background-color: #fbf8ef;
+    background-color: #fffdf7;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
     break-inside: avoid;
@@ -141,7 +169,8 @@
   }
 
   .impressao .motivo {
-    font-size: 5.2mm;
+    font-size: 4.7mm;
+    max-width: 202mm;
   }
 
   .impressao .instituicao,
@@ -153,6 +182,6 @@
   }
 
   .impressao .assinaturas {
-    margin-top: 7mm;
+    margin-top: 5mm;
   }
 }
