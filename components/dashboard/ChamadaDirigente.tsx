@@ -77,7 +77,7 @@ export function ChamadaDirigente({ congId, data, editavel }: {
           </div>
           {editavel && <div className="flex flex-wrap gap-2" role="group" aria-label="Marcar situação do dirigente">
             {OPCOES.map(({ valor, rotulo }) => (
-              <Button key={valor} type="button" size="sm" variant={dirigente.situacao === valor ? "default" : "ghost"}
+              <Button key={valor} type="button" size="sm" variant={dirigente.situacao === valor ? "primary" : "ghost"}
                 aria-pressed={dirigente.situacao === valor} disabled={salvando}
                 onClick={() => void marcar(valor)}>
                 {rotulo}
