@@ -58,6 +58,7 @@ export async function GET(req: Request) {
       contatos: contas.map((conta) => ({
         id: conta.id,
         nome: conta.nome,
+        vistaEm: conta.presencaChat?.vistaEm ?? null,
         online: (conta.presencaChat?.vistaEm.getTime() ?? 0) >= limite,
       })),
       mensagens: mensagens.slice(0, 50).reverse(),
