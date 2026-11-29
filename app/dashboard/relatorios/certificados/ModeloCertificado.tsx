@@ -30,6 +30,8 @@ export function ModeloCertificado({
 }) {
   const [nome, setNome] = useState(aluno?.nome ?? "");
   const [congregacao, setCongregacao] = useState(aluno?.congregacao ?? "");
+  const textoPadrao = aluno ? `Pela dedicação ao estudo da Palavra de Deus e pela frequência de ${aluno.taxa.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% nas aulas da Escola Bíblica Dominical${aluno.classe === "Sem classe" ? "" : `, na classe ${aluno.classe}` }.` : "Em reconhecimento à dedicação ao ensino da Palavra de Deus e à contribuição para a formação cristã na Escola Bíblica Dominical.";
+  const [corpo, setCorpo] = useState(textoPadrao);
   const [marcaPronta, setMarcaPronta] = useState(false);
   const [erroMarca, setErroMarca] = useState(false);
   const recorte = periodo && `${dataCurta(periodo.de)} a ${dataCurta(periodo.ate)}`;
@@ -57,13 +59,12 @@ export function ModeloCertificado({
           <p className={styles.introducao}>{aluno ? "Conferido a" : "Em homenagem a"}</p>
           <p className={styles.nome}>{nome.trim() || "Nome do homenageado"}</p>
           <p className={styles.motivo}>
-            {aluno
-              ? `Pela dedicação ao estudo da Palavra de Deus e pela frequência de ${aluno.taxa.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% nas aulas da Escola Bíblica Dominical${aluno.classe === "Sem classe" ? "" : `, na classe ${aluno.classe}` }.`
-              : "Em reconhecimento à dedicação ao ensino da Palavra de Deus e à contribuição para a formação cristã na Escola Bíblica Dominical."}
+            {corpo.trim()}
           </p>
           {(local || recorte) && (
             <p className={styles.detalhes}>{[local && `Congregação ${local}`, recorte].filter(Boolean).join(" · ")}</p>
           )}
+          <div className={styles.divisor} aria-hidden="true"><span /></div>
           <footer className={styles.assinaturas}>
             <span>Supervisão da EBD</span>
             <span>Secretaria da EBD</span>
@@ -103,10 +104,26 @@ export function ModeloCertificado({
             </label>
           </div>
         )}
+        <div className="mb-5 rounded-xl border border-white/15 bg-brand-950 p-4">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <label htmlFor="corpo-certificado" className="text-sm font-semibold">Texto do certificado</label>
+            <button type="button" className="text-xs text-gold-200 underline underline-offset-4 disabled:opacity-50"
+              disabled={corpo === textoPadrao} onClick={() => setCorpo(textoPadrao)}>
+              Restaurar texto padrão
+            </button>
+          </div>
+          <textarea id="corpo-certificado" rows={3} maxLength={360} value={corpo}
+            aria-describedby="limite-corpo-certificado" onChange={(e) => setCorpo(e.target.value)}
+            className="w-full rounded-lg border border-white/20 bg-brand-900/50 px-3 py-2 text-sm leading-relaxed focus-visible:outline-2 focus-visible:outline-gold-300"
+          />
+          <p id="limite-corpo-certificado" className="mt-1 text-xs text-brand-100">
+            A prévia abaixo acompanha a edição. {corpo.length}/360 caracteres.
+          </p>
+        </div>
         {documento()}
         <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
           {erroMarca && <p role="alert" className="text-sm">O símbolo da IEADPE não carregou. Reabra a prévia para tentar de novo.</p>}
-          <Button disabled={!nome.trim() || !marcaPronta || erroMarca} onClick={() => window.print()}>
+          <Button disabled={!corpo.trim() || !nome.trim() || !marcaPronta || erroMarca} onClick={() => window.print()}>
             <Printer className="h-4 w-4" />
             Imprimir ou salvar PDF
           </Button>
