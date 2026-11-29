@@ -59,8 +59,29 @@ export interface PontoFrequencia {
  * Resumo do domingo
  * ------------------------------------------------------------------ */
 
+/** A lição de Adultos do domingo desta semana. Ver `lerLicaoDaSemana`. */
+export interface LicaoDaSemana {
+  /** "sem-cadastro": nem a tabela `Licoes` nem o calendário embutido têm este domingo. */
+  situacao: "ok" | "sem-cadastro";
+  /** De onde veio: o que a secretaria cadastrou, ou o calendário CPAD embutido. */
+  fonte: "cadastro" | "calendario" | null;
+  numero: number;
+  titulo: string;
+  /** "Adultos — 4º Trimestre" */
+  revista: string;
+  /** O domingo da lição, "YYYY-MM-DD". */
+  domingo: string | null;
+  /** Quantas lições o trimestre tem (13), quando se sabe. */
+  total: number | null;
+  /** O tema da revista do trimestre. */
+  tema: string | null;
+  /** "4º trimestre de 2026" */
+  trimestre: string;
+  proxima: { numero: number; titulo: string; domingo: string } | null;
+}
+
 export interface ResumoDomingo {
-  licao: { numero: number; titulo: string; revista: string };
+  licao: LicaoDaSemana;
   classesIniciadas: number;
   classesTotal: number;
   presentes: number;
@@ -232,9 +253,7 @@ export interface DadosPainel {
   usuario: Usuario;
   versiculo: { texto: string; referencia: string };
   indicadores: Indicador[];
-  estrutura: Estrutura;
   lideranca: Lider[];
-  frequencia: PontoFrequencia[];
   resumo: ResumoDomingo;
   atividades: Atividade[];
   aniversariantes: Aniversariante[];

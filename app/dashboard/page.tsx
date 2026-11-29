@@ -1,14 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import dynamic from "next/dynamic";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { GraduationCap, School, UserRoundCheck, Users } from "lucide-react";
 import { AgendaCard } from "@/components/dashboard/AgendaCard";
 import { BirthdayCard } from "@/components/dashboard/BirthdayCard";
 import { DashboardCard } from "@/components/dashboard/DashboardCard";
 import { DestaqueCard } from "@/components/dashboard/DestaqueCard";
 import { LeadershipCard } from "@/components/dashboard/LeadershipCard";
-import { StructureStrip } from "@/components/dashboard/StructureStrip";
 import { RecentActivity } from "@/components/dashboard/RecentActivity";
 import { Saudacao } from "@/components/dashboard/Saudacao";
 import { SummaryCard } from "@/components/dashboard/SummaryCard";
@@ -27,36 +25,23 @@ import type { ChaveIndicador, DadosPainel } from "@/lib/dashboard/tipos";
  *
  *   1. Que dia e hoje, e o que se estuda?   -> saudacao, versiculo, licao
  *   2. Como esta a EBD?                     -> os quatro numeros
- *   3. Como esta HOJE?                      -> resumo do domingo (a direita)
- *   4. O que aconteceu agora ha pouco?      -> atividades, aniversarios, agenda
+ *   3. Como esta HOJE?                      -> resumo do domingo (primeiro)
+ *   4. O que aconteceu agora ha pouco?      -> destaque, agenda, aniversarios
  *
- * Em telas grandes o resumo do domingo fica na coluna da direita, ao lado do
- * grafico — e a informacao mais perecivel do painel e nao pode exigir rolagem
- * num domingo de manha.
+ * "Equipe e Estrutura" e o grafico de "Frequencia Mensal" sairam a pedido da
+ * lideranca: o painel e para o domingo, e a analise por periodo ja mora na
+ * area de Estatisticas. Sem eles, o resumo do domingo sobe para logo abaixo
+ * dos quatro numeros — a informacao mais perecivel do painel nao pode exigir
+ * rolagem num domingo de manha.
+ *
+ * O PAINEL SE ATUALIZA SOZINHO a cada minuto, enquanto a aba esta a vista: a
+ * secretaria deixa a tela aberta no domingo e ve as classes iniciando e os
+ * presentes subindo sem apertar F5. E a licao da semana troca sozinha quando
+ * o domingo vira (ver `lerLicaoDaSemana`).
  */
 
-/*
- * O grafico entra sob demanda, fora do pacote inicial.
- *
- * O Recharts pesa mais que todo o resto do painel somado, e nada nele e
- * necessario para a primeira leitura da tela. Carregando junto, a igreja
- * esperaria o download completo para ver quatro numeros que ja estao prontos.
- * `ssr: false` porque o grafico mede o container: sem largura no servidor, ele
- * renderiza vazio e o cliente teria de refazer tudo na hidratacao.
- */
-const ChartCard = dynamic(
-  () => import("@/components/dashboard/ChartCard").then((m) => m.ChartCard),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="glass-panel rounded-2xl p-5 sm:p-6">
-        <Skeleton className="h-4 w-40" />
-        <Skeleton className="mt-2 h-3 w-64" />
-        <Skeleton className="mt-5 h-[17rem] w-full sm:h-[19rem]" />
-      </div>
-    ),
-  },
-);
+/** De quanto em quanto tempo o painel se atualiza sozinho. */
+const ATUALIZAR_A_CADA_MS = 60_000;
 
 const ICONES: Record<ChaveIndicador, typeof Users> = {
   alunos: GraduationCap,
@@ -68,20 +53,63 @@ const ICONES: Record<ChaveIndicador, typeof Users> = {
 export default function DashboardPage() {
   const [dados, setDados] = useState<DadosPainel | null>(null);
   const [hoje, setHoje] = useState<Date | undefined>(undefined);
+  /** Quando os números foram buscados pela última vez (epoch ms). */
+  const [atualizadoEm, setAtualizadoEm] = useState<number | null>(null);
+  const ultimaBusca = useRef(0);
   const { sessao } = useAcesso();
-  // Equipe e Estrutura, e Atividades Recentes, são informação de quem
-  // administra o campo — uma secretária de congregação não precisa saber
-  // quantos professores o campo inteiro tem, nem o que mudou em cadastros que
-  // não são o dela. Pedido explícito da liderança: os dois cartões ficam só
-  // para quem enxerga o campo inteiro (`escopo === "campo"`).
+  // Atividades Recentes é informação de quem administra o campo — uma
+  // secretária de congregação não precisa saber o que mudou em cadastros que
+  // não são o dela. Pedido da liderança: só para quem enxerga o campo inteiro.
   const ehAdministracaoDoCampo = sessao?.escopo === "campo";
 
   useEffect(() => {
     // `hoje` so no cliente: o servidor esta em UTC e marcaria o aniversariante
     // errado para quem esta em Pernambuco depois das 21h.
     setHoje(new Date());
-    void carregarPainel().then(setDados);
+    ultimaBusca.current = Date.now();
+    void carregarPainel().then((d) => {
+      setDados(d);
+      setAtualizadoEm(Date.now());
+    });
   }, []);
+
+  /*
+   * A atualização automática NÃO usa `carregarPainel`: em caso de falha ele
+   * devolve o painel de DEMONSTRAÇÃO, e um soluço de rede trocaria os números
+   * reais do domingo por números de exemplo no meio da manhã. Aqui, falhou,
+   * fica o que já estava na tela — e tenta de novo no minuto seguinte.
+   */
+  const atualizar = useCallback(async () => {
+    if (document.visibilityState !== "visible" || !navigator.onLine) return;
+    ultimaBusca.current = Date.now();
+    try {
+      const res = await fetch("/api/painel", { cache: "no-store" });
+      if (!res.ok) return;
+      const novo = (await res.json()) as DadosPainel;
+      setDados((atual) => (novo.origem === "banco" || atual?.origem !== "banco" ? novo : atual));
+      setHoje(new Date());
+      setAtualizadoEm(Date.now());
+    } catch {
+      /* sem rede agora: tenta no próximo minuto */
+    }
+  }, []);
+
+  useEffect(() => {
+    const timer = setInterval(() => void atualizar(), ATUALIZAR_A_CADA_MS);
+    // Voltou para a aba (ou o celular desbloqueou) depois de um tempo: atualiza já.
+    const aoVoltar = () => {
+      if (document.visibilityState === "visible" && Date.now() - ultimaBusca.current > ATUALIZAR_A_CADA_MS) {
+        void atualizar();
+      }
+    };
+    document.addEventListener("visibilitychange", aoVoltar);
+    window.addEventListener("online", aoVoltar);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", aoVoltar);
+      window.removeEventListener("online", aoVoltar);
+    };
+  }, [atualizar]);
 
   if (!dados) return <EsqueletoDoPainel />;
 
@@ -152,35 +180,26 @@ export default function DashboardPage() {
         ))}
       </section>
 
-      {/* ---------------- Equipe e estrutura (só administração do campo) ---------------- */}
-      {ehAdministracaoDoCampo && <StructureStrip estrutura={dados.estrutura} className="mt-4" />}
-
       {/* ----------------------------------------------------------------
-        Grafico + coluna da direita.
+        O resto do painel, em três colunas no computador.
 
-        A quebra e em `xl` (1280px), e nao `lg`: num notebook de 1366px com o
-        menu aberto sobram ~1090px, e dividir isso em duas colunas deixaria o
-        grafico com menos de 700px — estreito demais para sete meses de dados
-        sem os rotulos do eixo se atropelarem.
+        O RESUMO DO DOMINGO vem primeiro e ocupa duas linhas da primeira
+        coluna: é o que muda durante a manhã (classes iniciando, presentes,
+        a lição da semana). Ao lado ficam o destaque e a agenda; embaixo, a
+        liderança e os aniversariantes. No celular, tudo vira uma coluna só,
+        nesta mesma ordem.
         ---------------------------------------------------------------- */}
-      <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
-        <ChartCard dados={dados.frequencia} />
-        <SummaryCard resumo={dados.resumo} />
-      </div>
-
-      {/* ---------------- Atividades, aniversarios e agenda ---------------- */}
       <div className="mt-4 grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
+        <SummaryCard resumo={dados.resumo} atualizadoEm={atualizadoEm} className="xl:row-span-2" />
+        <DestaqueCard destaques={dados.destaques} />
+        <AgendaCard agenda={dados.agenda} />
+        <BirthdayCard aniversariantes={dados.aniversariantes} hoje={hoje} />
         {/*
-          A lideranca vem ANTES das atividades: e informacao institucional,
-          estavel, que responde "quem responde por isto aqui" — pergunta que
-          alguem faz uma vez e nao volta a fazer. As atividades recentes mudam o
-          tempo todo e sao consultadas de relance.
+          A liderança é informação institucional, estável — consultada uma vez
+          e não de novo; por isso vem depois do que muda a cada domingo.
         */}
         <LeadershipCard lideranca={dados.lideranca} />
-        <DestaqueCard destaques={dados.destaques} />
-        {ehAdministracaoDoCampo && <RecentActivity atividades={dados.atividades} />}
-        <BirthdayCard aniversariantes={dados.aniversariantes} hoje={hoje} />
-        <AgendaCard agenda={dados.agenda} />
+        {ehAdministracaoDoCampo && <RecentActivity atividades={dados.atividades} className="lg:col-span-2" />}
 
         {/*
           O estado do sistema aparece duas vezes de proposito: em miniatura no
@@ -188,7 +207,10 @@ export default function DashboardPage() {
           responde "estou online?"; esta responde "o que esta acontecendo com
           os meus dados?", que e outra pergunta e precisa de espaco.
         */}
-        <SystemStatus variante="detalhado" className="lg:col-span-2 xl:col-span-2" />
+        <SystemStatus
+          variante="detalhado"
+          className={ehAdministracaoDoCampo ? "lg:col-span-2 xl:col-span-1 xl:self-start" : "lg:col-span-2 xl:col-span-3"}
+        />
       </div>
     </>
   );
@@ -197,7 +219,7 @@ export default function DashboardPage() {
 /**
  * Espera do primeiro carregamento.
  *
- * As medidas acompanham o conteudo real — 4 cartoes, grafico, coluna lateral.
+ * As medidas acompanham o conteudo real — 4 cartoes, resumo e os cartoes ao lado.
  * Um esqueleto de tamanho diferente do que vai entrar empurra a tela quando os
  * dados chegam, e a pessoa clica no lugar errado; nesse caso e melhor nao ter
  * esqueleto nenhum.
@@ -221,9 +243,10 @@ function EsqueletoDoPainel() {
         ))}
       </div>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
-        <Skeleton className="h-[26rem] rounded-2xl" />
-        <Skeleton className="h-[26rem] rounded-2xl" />
+      <div className="mt-4 grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
+        <Skeleton className="h-[26rem] rounded-2xl xl:row-span-2" />
+        <Skeleton className="h-[12.5rem] rounded-2xl" />
+        <Skeleton className="h-[12.5rem] rounded-2xl" />
       </div>
     </div>
   );
