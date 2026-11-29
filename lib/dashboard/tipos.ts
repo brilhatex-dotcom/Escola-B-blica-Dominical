@@ -61,6 +61,10 @@ export interface PontoFrequencia {
 
 /** A lição de Adultos do domingo desta semana. Ver `lerLicaoDaSemana`. */
 export interface LicaoDaSemana {
+  /** Chave da categoria de classe ("adultos", "jovens", "adolesc"). */
+  categoria: string;
+  /** "Adultos", "Jovens", "Adolescentes" */
+  rotuloCategoria: string;
   /** "sem-cadastro": nem a tabela `Licoes` nem o calendário embutido têm este domingo. */
   situacao: "ok" | "sem-cadastro";
   /** De onde veio: o que a secretaria cadastrou, ou o calendário CPAD embutido. */
@@ -78,10 +82,19 @@ export interface LicaoDaSemana {
   /** "4º trimestre de 2026" */
   trimestre: string;
   proxima: { numero: number; titulo: string; domingo: string } | null;
+  /** Objetivos da lição (revista do professor), quando já publicados. */
+  objetivos: string[] | null;
+  /** Referência do texto áureo / principal ("Dt 32.4"). */
+  texto: string | null;
 }
 
 export interface ResumoDomingo {
+  /** A de Adultos — a referência do campo (saudação). */
   licao: LicaoDaSemana;
+  /** Adultos, Jovens e Adolescentes, nesta ordem — as abas do card. */
+  licoes: LicaoDaSemana[];
+  /** As mesmas classes, no domingo seguinte — o quadro "Próximo domingo". */
+  proximas: LicaoDaSemana[];
   classesIniciadas: number;
   classesTotal: number;
   presentes: number;

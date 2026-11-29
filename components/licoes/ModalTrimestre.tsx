@@ -20,7 +20,8 @@ import {
  * Cadastrar o trimestre inteiro de uma vez — cola os 13 títulos, o sistema
  * põe cada um no seu domingo.
  *
- * Para Adultos, o botão "Preencher pelo calendário CPAD" traz os títulos do
+ * Para Adultos, Jovens e Adolescentes, o botão "Preencher pelo calendário
+ * CPAD" traz os títulos do
  * sumário oficial que já está no sistema (lib/ebd/calendarioCpad.ts): é
  * conferir e gravar. Depois disso o card do Dashboard mostra a lição certa a
  * cada domingo, e a tela de Lições passa a acompanhar o que cada classe deu.
@@ -47,14 +48,17 @@ export function ModalTrimestre({
   aberto,
   aoFechar,
   aoGravar,
+  categoriaInicial = "adultos",
 }: {
   aberto: boolean;
   aoFechar: () => void;
+  /** Vem do card do Dashboard (?categoria=jovens), para abrir já na classe certa. */
+  categoriaInicial?: string;
   aoGravar: (corpo: { chave: string; tipoClasse: string; inicio: string; tema: string; titulos: string[] }) => Promise<string | void>;
 }) {
   const opcoes = useMemo(trimestresParaEscolher, []);
   const [chave, setChave] = useState(opcoes[1] ?? opcoes[0]);
-  const [tipoClasse, setTipoClasse] = useState("adultos");
+  const [tipoClasse, setTipoClasse] = useState(categoriaInicial);
   const [inicio, setInicio] = useState("");
   const [tema, setTema] = useState("");
   const [texto, setTexto] = useState("");
@@ -62,14 +66,15 @@ export function ModalTrimestre({
   const [erro, setErro] = useState<string | null>(null);
 
   const domingos = useMemo(() => domingosDoTrimestre(chave), [chave]);
-  const calendario = tipoClasse === "adultos" ? trimestreDoCalendario(chave) : undefined;
+  const calendario = trimestreDoCalendario(chave, tipoClasse);
   const titulos = texto.split("\n").map((l) => l.trim()).filter(Boolean);
   const desde = Math.max(0, domingos.indexOf(inicio));
 
   useEffect(() => {
     if (!aberto) return;
     setErro(null);
-  }, [aberto]);
+    setTipoClasse(categoriaInicial);
+  }, [aberto, categoriaInicial]);
 
   // Trocar o trimestre volta o primeiro domingo para o início dele.
   useEffect(() => setInicio(domingos[0] ?? ""), [domingos]);

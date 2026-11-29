@@ -68,6 +68,8 @@ const indicadores: Indicador[] = [
 
 const resumo: ResumoDomingo = {
   licao: {
+    categoria: "adultos",
+    rotuloCategoria: "Adultos",
     situacao: "ok",
     fonte: "calendario",
     numero: 6,
@@ -78,7 +80,11 @@ const resumo: ResumoDomingo = {
     tema: null,
     trimestre: "3º trimestre",
     proxima: null,
+    objetivos: null,
+    texto: null,
   },
+  licoes: [],
+  proximas: [],
   classesIniciadas: 41,
   classesTotal: 53,
   presentes: 218,

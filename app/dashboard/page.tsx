@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GraduationCap, School, UserRoundCheck, Users } from "lucide-react";
-import { AgendaCard } from "@/components/dashboard/AgendaCard";
 import { BirthdayCard } from "@/components/dashboard/BirthdayCard";
 import { DashboardCard } from "@/components/dashboard/DashboardCard";
 import { DestaqueCard } from "@/components/dashboard/DestaqueCard";
 import { LeadershipCard } from "@/components/dashboard/LeadershipCard";
+import { ProximoDomingoCard } from "@/components/dashboard/ProximoDomingoCard";
 import { RecentActivity } from "@/components/dashboard/RecentActivity";
 import { Saudacao } from "@/components/dashboard/Saudacao";
 import { SummaryCard } from "@/components/dashboard/SummaryCard";
@@ -25,11 +25,12 @@ import type { ChaveIndicador, DadosPainel } from "@/lib/dashboard/tipos";
  *
  *   1. Que dia e hoje, e o que se estuda?   -> saudacao, versiculo, licao
  *   2. Como esta a EBD?                     -> os quatro numeros
- *   3. Como esta HOJE?                      -> resumo do domingo (primeiro)
- *   4. O que aconteceu agora ha pouco?      -> destaque, agenda, aniversarios
+ *   3. Como esta HOJE?                      -> resumo deste domingo (primeiro)
+ *   4. E o que vem?                         -> proximo domingo, com objetivos
+ *   5. O que aconteceu agora ha pouco?      -> destaque, aniversarios
  *
- * "Equipe e Estrutura" e o grafico de "Frequencia Mensal" sairam a pedido da
- * lideranca: o painel e para o domingo, e a analise por periodo ja mora na
+ * "Equipe e Estrutura", o grafico de "Frequencia Mensal" e a "Agenda" sairam
+ * a pedido da lideranca: o painel e para o domingo, e a analise por periodo ja mora na
  * area de Estatisticas. Sem eles, o resumo do domingo sobe para logo abaixo
  * dos quatro numeros — a informacao mais perecivel do painel nao pode exigir
  * rolagem num domingo de manha.
@@ -183,16 +184,16 @@ export default function DashboardPage() {
       {/* ----------------------------------------------------------------
         O resto do painel, em três colunas no computador.
 
-        O RESUMO DO DOMINGO vem primeiro e ocupa duas linhas da primeira
-        coluna: é o que muda durante a manhã (classes iniciando, presentes,
-        a lição da semana). Ao lado ficam o destaque e a agenda; embaixo, a
-        liderança e os aniversariantes. No celular, tudo vira uma coluna só,
-        nesta mesma ordem.
+        "Resumo deste domingo" (os temas de cada classe e a chamada) e
+        "Próximo domingo" (temas e objetivos) vêm primeiro, lado a lado, cada
+        um ocupando duas linhas: é o que muda de semana a semana. Na terceira
+        coluna, o destaque e os aniversariantes. No celular, tudo vira uma
+        coluna só, nesta mesma ordem.
         ---------------------------------------------------------------- */}
       <div className="mt-4 grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
         <SummaryCard resumo={dados.resumo} atualizadoEm={atualizadoEm} className="xl:row-span-2" />
+        <ProximoDomingoCard licoes={dados.resumo.proximas ?? []} className="xl:row-span-2" />
         <DestaqueCard destaques={dados.destaques} />
-        <AgendaCard agenda={dados.agenda} />
         <BirthdayCard aniversariantes={dados.aniversariantes} hoje={hoje} />
         {/*
           A liderança é informação institucional, estável — consultada uma vez
@@ -209,7 +210,7 @@ export default function DashboardPage() {
         */}
         <SystemStatus
           variante="detalhado"
-          className={ehAdministracaoDoCampo ? "lg:col-span-2 xl:col-span-1 xl:self-start" : "lg:col-span-2 xl:col-span-3"}
+          className={ehAdministracaoDoCampo ? "lg:col-span-2 xl:col-span-3" : "lg:col-span-2 xl:col-span-2"}
         />
       </div>
     </>
