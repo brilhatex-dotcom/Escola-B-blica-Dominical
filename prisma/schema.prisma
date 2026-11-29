@@ -80,6 +80,10 @@ model Usuario {
 
   @@index([congId])
   @@index([classeId])
+  presencaChat  PresencaChat?
+  chatEnviadas  MensagemChat[] @relation("ChatEnviadas")
+  chatRecebidas MensagemChat[] @relation("ChatRecebidas")
+
   @@map("Usuarios")
 }
 
@@ -785,4 +789,27 @@ model PessoaCargo {
   @@index([congId])
   @@index([classeId])
   @@map("PessoaCargos")
+}
+
+model PresencaChat {
+  usuarioId Int      @id
+  vistaEm   DateTime
+  usuario   Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([vistaEm])
+}
+
+model MensagemChat {
+  id             Int      @id @default(autoincrement())
+  remetenteId    Int
+  destinatarioId Int
+  chave          String   @db.Uuid
+  texto          String
+  enviadaEm      DateTime @default(now())
+  remetente      Usuario  @relation("ChatEnviadas", fields: [remetenteId], references: [id], onDelete: Cascade)
+  destinatario   Usuario  @relation("ChatRecebidas", fields: [destinatarioId], references: [id], onDelete: Cascade)
+
+  @@unique([remetenteId, chave])
+  @@index([remetenteId, destinatarioId, id])
+  @@index([destinatarioId])
 }
