@@ -1,0 +1,158 @@
+.folha {
+  container-type: inline-size;
+  padding: 2.25%;
+  background-color: #fbf8ef;
+  color: #0b1f45;
+  border: 1px solid #b28c43;
+  text-align: center;
+  font-family: var(--font-serif);
+  overflow-wrap: anywhere;
+}
+
+.moldura {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 65cqw;
+  padding: 3cqw 5cqw;
+  border: 4px double #a17e37;
+}
+
+.marca {
+  width: 10cqw;
+  height: auto;
+  margin-bottom: 1cqw;
+}
+
+.instituicao,
+.categoria,
+.detalhes,
+.assinaturas {
+  font-family: var(--font-sans);
+}
+
+.instituicao {
+  font-size: 2cqw;
+  font-weight: 600;
+}
+
+.titulo {
+  font-family: var(--font-display);
+  font-size: 8cqw;
+  font-weight: 700;
+  line-height: 1.14;
+  margin-top: 1cqw;
+}
+
+.categoria {
+  color: #795b24;
+  font-size: 2.2cqw;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  margin-top: 1cqw;
+  padding-bottom: 1.1cqw;
+  border-bottom: 1px solid #b28c43;
+}
+
+.introducao {
+  font-size: 2.45cqw;
+  margin-top: 2cqw;
+}
+
+.nome {
+  font-size: 5.2cqw;
+  font-weight: 600;
+  line-height: 1.16;
+  margin: .7cqw 0 1.5cqw;
+}
+
+.motivo {
+  max-width: 72cqw;
+  font-size: 2.65cqw;
+  line-height: 1.38;
+}
+
+.detalhes {
+  font-size: 2cqw;
+  margin-top: 1.3cqw;
+}
+
+.assinaturas {
+  display: flex;
+  justify-content: center;
+  gap: 6cqw;
+  width: 100%;
+  margin-top: 4cqw;
+}
+
+.assinaturas span {
+  width: 29cqw;
+  border-top: 1px solid #a17e37;
+  padding-top: .8cqw;
+  font-size: 2cqw;
+}
+
+.impressao {
+  display: none;
+}
+
+@media print {
+  :global(body):has(> .impressao) > :not(.impressao) {
+    display: none !important;
+  }
+
+  .impressao {
+    display: block;
+  }
+
+  .impressao .folha {
+    background-color: #fbf8ef;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+    break-inside: avoid;
+  }
+
+  .impressao .folha,
+  .impressao .folha * {
+    color: #0b1f45 !important;
+  }
+
+  .impressao .categoria {
+    color: #795b24 !important;
+  }
+
+  .impressao .moldura {
+    min-height: 172mm;
+    padding: 5mm 12mm;
+  }
+
+  .impressao .marca {
+    width: 22mm;
+  }
+
+  .impressao .titulo {
+    font-size: 16mm;
+  }
+
+  .impressao .nome {
+    font-size: 10mm;
+  }
+
+  .impressao .motivo {
+    font-size: 5.2mm;
+  }
+
+  .impressao .instituicao,
+  .impressao .categoria,
+  .impressao .introducao,
+  .impressao .detalhes,
+  .impressao .assinaturas span {
+    font-size: 4mm;
+  }
+
+  .impressao .assinaturas {
+    margin-top: 7mm;
+  }
+}

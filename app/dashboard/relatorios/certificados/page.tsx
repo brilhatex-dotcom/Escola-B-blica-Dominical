@@ -10,6 +10,7 @@ import {
   EstadoErro,
   EstadoVazio,
 } from "@/components/dashboard/PaginaModulo";
+import { ModeloCertificado } from "./ModeloCertificado";
 import { FiltroPeriodo } from "@/components/dashboard/FiltroPeriodo";
 
 /**
@@ -39,9 +40,11 @@ export default function CertificadosPage() {
   const [dados, setDados] = useState<{
     itens: Apto[];
     avaliados: number;
+    minimo: number;
     minimoDeChamadas: number;
     periodo: { de: string; ate: string };
   } | null>(null);
+  const [modelo, setModelo] = useState<{ aluno?: Apto; periodo: { de: string; ate: string } | null } | null>(null);
   const [erro, setErro] = useState<string | null>(null);
 
   useEffect(() => {
@@ -68,12 +71,14 @@ export default function CertificadosPage() {
     return () => controle.abort();
   }, [de, ate, minimo]);
 
+  const listaAtual = dados?.periodo.de === de && dados?.periodo.ate === ate && dados.minimo === minimo;
+
   return (
     <>
       <CabecalhoModulo
         icone={Award}
         titulo="Certificados"
-        descricao="Quem alcançou o critério de frequência no período"
+        descricao="Reconhecimento de frequência dos alunos e homenagem aos professores"
         total={dados?.itens.length ?? null}
       >
         <div className="flex flex-wrap gap-2">
@@ -92,9 +97,17 @@ export default function CertificadosPage() {
               ))}
             </select>
           </label>
-          <Button variant="ghost" size="sm" onClick={() => window.print()}>
+          <Button
+            className="print:hidden"
+            disabled={!!erro || !listaAtual}
+            onClick={() => setModelo({ periodo: dados?.periodo ?? null })}
+          >
+            <Award className="h-4 w-4" />
+            Certificado de professor
+          </Button>
+          <Button className="print:hidden" variant="ghost" size="sm" onClick={() => window.print()}>
             <Printer className="h-4 w-4" />
-            Imprimir
+            Imprimir lista
           </Button>
         </div>
       </CabecalhoModulo>
@@ -102,16 +115,15 @@ export default function CertificadosPage() {
       <div className="mb-3 flex items-start gap-2 rounded-xl border border-white/8 bg-white/[0.03] px-4 py-3">
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-brand-300/70" />
         <p className="text-[0.78rem] leading-relaxed text-brand-100/75">
-          Esta é a lista de <strong>aptos</strong> — o sistema apura, a emissão continua
-          sendo decisão da igreja. Entram apenas alunos com pelo menos{" "}
-          <strong>{dados?.minimoDeChamadas ?? 3} chamadas</strong> no período: 100% em duas
-          chamadas não é frequência exemplar, é amostra pequena.
+          A lista inclui alunos que atingiram a frequência selecionada e têm pelo menos{" "}
+          <strong>{dados?.minimoDeChamadas ?? 3} chamadas</strong> no período. Confira a prévia
+          e imprima o certificado individual após a aprovação da igreja.
         </p>
       </div>
 
       {erro ? (
         <EstadoErro mensagem={erro} />
-      ) : !dados ? (
+      ) : !dados || !listaAtual ? (
         <EsqueletoLista linhas={8} />
       ) : dados.itens.length === 0 ? (
         <EstadoVazio
@@ -132,7 +144,7 @@ export default function CertificadosPage() {
             </p>
           </header>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[36rem] text-left">
+            <table className="w-full min-w-[44rem] print:min-w-0 text-left">
               <thead>
                 <tr className="text-[0.68rem] uppercase tracking-[0.14em] text-brand-200/45">
                   <th className="px-5 py-2.5 font-medium">Aluno</th>
@@ -140,6 +152,7 @@ export default function CertificadosPage() {
                   <th className="px-3 py-2.5 font-medium">Congregação</th>
                   <th className="px-3 py-2.5 text-right font-medium">Presenças</th>
                   <th className="px-5 py-2.5 text-right font-medium">Frequência</th>
+                  <th className="px-5 py-2.5 font-medium print:hidden">Certificado</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/6">
@@ -154,6 +167,17 @@ export default function CertificadosPage() {
                     <td className="px-5 py-2 text-right text-[0.86rem] font-semibold tabular-nums text-gold-200">
                       {a.taxa.toLocaleString("pt-BR", { minimumFractionDigits: 1 })}%
                     </td>
+                    <td className="px-3 py-2 print:hidden">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-label={`Ver certificado de ${a.nome}`}
+                        onClick={() => setModelo({ aluno: a, periodo: dados.periodo })}
+                      >
+                        <Award className="h-4 w-4" />
+                        Ver prévia
+                      </Button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -161,6 +185,7 @@ export default function CertificadosPage() {
           </div>
         </motion.section>
       )}
+      {modelo && <ModeloCertificado aluno={modelo.aluno} periodo={modelo.periodo} fechar={() => setModelo(null)} />}
     </>
   );
 }
