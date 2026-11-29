@@ -1,15 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, MessageCircle, Send } from "lucide-react";
+import { ArrowLeft, MessageCircle, Send, X } from "lucide-react";
 import { useAcesso } from "@/components/acesso/AcessoProvider";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 
 interface Contato {
   id: number;
   nome: string;
   online: boolean;
+  vistaEm?: string | null;
 }
 
 interface Mensagem {
@@ -90,24 +90,38 @@ export function ChatDock() {
 
   const total = disponivel ? contatos?.filter((contato) => contato.online).length : undefined;
   return (
-    <Dialog open={aberto} onOpenChange={setAberto}>
-      <DialogTrigger asChild>
-        <Button className="fixed bottom-4 right-4 z-30 gap-2 rounded-full border border-emerald-400/30 bg-brand-900 text-white shadow-lg hover:bg-brand-800 print:hidden">
-          <MessageCircle className="size-4" aria-hidden="true" />
-          <span>{total === undefined ? "Conversas" : `${total} online`}</span>
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="left-auto right-3 top-auto bottom-3 w-[min(26rem,calc(100vw-1.5rem))] translate-x-0 translate-y-0 bg-brand-950 p-4 print:hidden">
-        <DialogHeader>
-          <DialogTitle>Conversas da EBD</DialogTitle>
-          <DialogDescription>
-            {disponivel ? `${total} online · inclui sua conta` : "Conectando ao chat…"}
-          </DialogDescription>
-        </DialogHeader>
-        <PainelConversas id={id} contatos={contatos ?? []} disponivel={disponivel} />
-      </DialogContent>
-    </Dialog>
+    <>
+      <Button aria-expanded={aberto} aria-controls={aberto ? "chat-ebd" : undefined} onClick={() => setAberto(!aberto)}
+        className="fixed bottom-4 right-4 z-30 gap-2 rounded-full border border-emerald-400/30 bg-brand-900 text-white shadow-lg hover:bg-brand-800 print:hidden">
+        <MessageCircle className="size-4" aria-hidden="true" />
+        <span>{total === undefined ? "Conversas" : `${total} online`}</span>
+      </Button>
+      {aberto && (
+        <section id="chat-ebd" aria-labelledby="chat-ebd-titulo"
+          className="fixed bottom-17 right-3 z-30 max-h-[calc(100dvh-5rem)] w-[min(26rem,calc(100vw-1.5rem))] overflow-y-auto rounded-2xl border border-white/15 bg-brand-950 p-4 shadow-2xl print:hidden">
+          <header className="mb-3 flex items-start justify-between gap-3">
+            <div>
+              <h2 id="chat-ebd-titulo" className="font-semibold">Conversas da EBD</h2>
+              <p className="text-xs text-brand-200">{disponivel ? `${total} online · inclui sua conta` : "Conectando ao chat…"}</p>
+            </div>
+            <Button variant="ghost" size="sm" aria-label="Fechar conversas" onClick={() => setAberto(false)}>
+              <X className="size-4" />
+            </Button>
+          </header>
+          <PainelConversas id={id} contatos={contatos ?? []} disponivel={disponivel} />
+        </section>
+      )}
+    </>
   );
+}
+
+function statusContato(contato: Contato) {
+  if (contato.online) return "Online";
+  if (!contato.vistaEm) return "Offline";
+  const data = new Date(contato.vistaEm).toLocaleString("pt-BR", {
+    day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit",
+  });
+  return `Visto em ${data}`;
 }
 
 function PainelConversas({ id, contatos, disponivel }: { id: number; contatos: Contato[]; disponivel: boolean }) {
@@ -140,7 +154,7 @@ function PainelConversas({ id, contatos, disponivel }: { id: number; contatos: C
             >
               <span className={`size-2.5 shrink-0 rounded-full ${disponivel && contato.online ? "bg-emerald-400" : "bg-slate-500"}`} aria-hidden="true" />
               <span className="min-w-0 flex-1 break-words text-sm">{contato.nome}</span>
-              <span className="text-xs text-brand-200">{disponivel ? (contato.online ? "Online" : "Offline") : "—"}</span>
+              <span className="text-xs text-brand-200">{disponivel ? statusContato(contato) : "—"}</span>
             </button>
           </li>
         ))}
@@ -155,6 +169,7 @@ function Conversa({ id, contato, voltar }: { id: number; contato: Contato; volta
   const [carregando, setCarregando] = useState(true);
   const [buscandoAnteriores, setBuscandoAnteriores] = useState(false);
   const [rascunho, setRascunho] = useState("");
+  const [mostrarEmojis, setMostrarEmojis] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [erroConexao, setErroConexao] = useState("");
   const [erroAcao, setErroAcao] = useState("");
@@ -241,7 +256,10 @@ function Conversa({ id, contato, voltar }: { id: number; contato: Contato; volta
         <Button variant="ghost" size="sm" aria-label="Voltar aos contatos" onClick={voltar}>
           <ArrowLeft className="size-4" />
         </Button>
-        <p className="truncate text-sm font-semibold">{contato.nome}</p>
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold">{contato.nome}</p>
+          <p className="text-xs text-brand-200">{statusContato(contato)}</p>
+        </div>
       </div>
       <div ref={lista} className="h-[min(38dvh,20rem)] space-y-2 overflow-y-auto py-3" role="region" aria-label="Mensagens">
         {temAnteriores && <Button variant="ghost" size="sm" disabled={buscandoAnteriores} onClick={() => void carregarAnteriores()}>Ver mensagens antigas</Button>}
@@ -257,7 +275,20 @@ function Conversa({ id, contato, voltar }: { id: number; contato: Contato; volta
         ))}
       </div>
       {(erroAcao || erroConexao) && <p className="mb-2 text-xs text-amber-200" role="status">{erroAcao || erroConexao}</p>}
+      {mostrarEmojis && (
+        <div aria-label="Emojis disponíveis" className="mb-2 flex flex-wrap gap-1">
+          {["😀", "😂", "😍", "🙏", "👍", "❤️", "🎉", "👏", "😊", "🙌", "😢", "🤔"].map((emoji) => (
+            <button key={emoji} type="button" disabled={enviando || rascunho.length + emoji.length > 2000}
+              className="rounded px-2 py-1 hover:bg-white/10"
+              onClick={() => { setRascunho(rascunho + emoji); chave.current = null; }}>
+              {emoji}
+            </button>
+          ))}
+        </div>
+      )}
       <form onSubmit={enviar} className="flex items-end gap-2">
+        <Button type="button" size="sm" variant="ghost" aria-label="Escolher emojis"
+          aria-expanded={mostrarEmojis} onClick={() => setMostrarEmojis(!mostrarEmojis)}>🙂</Button>
         <textarea
           aria-label="Mensagem"
           placeholder="Escreva uma mensagem…"
