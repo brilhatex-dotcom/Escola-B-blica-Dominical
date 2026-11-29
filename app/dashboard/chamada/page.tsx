@@ -29,6 +29,7 @@ import { domingoMaisRecente, iniciais } from "@/lib/dashboard/formato";
 import { OPCOES_CRENTE, rotuloCrente, varianteCrente } from "@/lib/ebd/visitante";
 import { AcoesDoRegistro } from "@/components/crud/AcoesDoRegistro";
 import { FormularioModal, type CampoForm } from "@/components/crud/FormularioModal";
+import { ChamadaDirigente } from "@/components/dashboard/ChamadaDirigente";
 import { useAcesso } from "@/components/acesso/AcessoProvider";
 import { temBancoLocal } from "@/lib/db/local";
 import {
@@ -221,7 +222,7 @@ async function doEspelhoLocal(classeId: number, data: string): Promise<Chamada |
 }
 
 export default function ChamadaPage() {
-  const { podeGravar, escopo } = useAcesso();
+  const { podeGravar, escopo, sessao } = useAcesso();
   /*
    * Quem enxerga o campo inteiro escolhe a CONGREGAÇÃO primeiro.
    *
@@ -578,6 +579,8 @@ export default function ChamadaPage() {
   const ausentes = valores.filter((v) => v === "falta").length;
   const justificadas = valores.filter((v) => v === "justificada").length;
   const comJustificada = Boolean(chamada?.justificadaDisponivel) || justificadas > 0;
+  const congregacaoDirigente = precisaEscolherCong ? congId : chamada?.classe.congId ??
+    (sessao?.congIds.length === 1 ? sessao.congIds[0] : null);
   const naoMarcados = (chamada?.alunos.length ?? 0) - marcas.size;
 
   return (
@@ -613,6 +616,10 @@ export default function ChamadaPage() {
           </label>
         </div>
       </CabecalhoModulo>
+
+      {congregacaoDirigente !== null && data && (
+        <ChamadaDirigente key={`${congregacaoDirigente}:${data}`} congId={congregacaoDirigente} data={data} editavel={podeGravar("chamada")} />
+      )}
 
       {erro && <EstadoErro mensagem={erro} />}
 
