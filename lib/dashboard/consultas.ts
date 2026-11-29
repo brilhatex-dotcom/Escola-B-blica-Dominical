@@ -3,7 +3,9 @@ import { prisma, temBanco } from "@/lib/prisma";
 import { calcularDestaque, inicioDoMes, inicioDoTrimestre } from "./destaque";
 import { congregacaoDestaquePorIDI } from "@/lib/relatorios/metricasCongregacoes";
 import {
+  CATEGORIAS_DO_CARD,
   chaveDoTrimestre,
+  detalhesDaLicao,
   licaoDoCalendario,
   proximoDomingo,
   rotuloDaChave,
@@ -263,25 +265,31 @@ function separarTitulo(bruto: string): { numero: number | null; titulo: string }
  * O número sai do TÍTULO ("Lição 05: Cristo entre…"), e não do campo `trim`,
  * que guarda o trimestre ("3T") — lido como número, daria 3 em toda lição.
  */
-async function lerLicaoDaSemana(hoje: Date): Promise<ResumoDomingo["licao"]> {
-  const domingo = proximoDomingo(soData(hoje).toISOString().slice(0, 10));
+async function lerLicaoDoDomingo(
+  domingo: string,
+  categoria = "adultos",
+  rotuloCategoria = "Adultos",
+): Promise<ResumoDomingo["licao"]> {
   const chave = chaveDoTrimestre(domingo);
   const [, q, ano] = /^([1-4])T-(\d{4})$/.exec(chave)!;
-  const calendario = trimestreDoCalendario(chave);
+  const calendario = trimestreDoCalendario(chave, categoria);
 
   const [cadastradas, revista] = await Promise.all([
     prisma.licao.findMany({
-      where: { tipoClasse: "adultos", ano: Number(ano), trim: `${q}T` },
+      where: { tipoClasse: categoria, ano: Number(ano), trim: `${q}T` },
       orderBy: [{ data: "asc" }, { id: "asc" }],
       select: { data: true, titulo: true },
     }),
-    // O tema que a secretaria gravou, se houver. Se a tabela não existir num
-    // banco antigo, o tema vem do calendário.
-    prisma.trimestreRevista.findUnique({ where: { trimestre: chave }, select: { tema: true } }).catch(() => null),
+    // O tema que a secretaria gravou (é um por trimestre, o da revista de
+    // Adultos). Se a tabela não existir num banco antigo, vem do calendário.
+    categoria === "adultos"
+      ? prisma.trimestreRevista.findUnique({ where: { trimestre: chave }, select: { tema: true } }).catch(() => null)
+      : Promise.resolve(null),
   ]);
 
   const tema = revista?.tema?.trim() || calendario?.tema || null;
-  const revistaRotulo = `Adultos — ${q}º Trimestre`;
+  const revistaRotulo = `${rotuloCategoria} — ${q}º Trimestre`;
+  const base = { categoria, rotuloCategoria };
 
   // Uma por domingo: o sistema antigo tem domingos com a lição repetida.
   const porDomingo = new Map<string, string>();
@@ -291,13 +299,15 @@ async function lerLicaoDaSemana(hoje: Date): Promise<ResumoDomingo["licao"]> {
   }
   const dias = [...porDomingo.keys()];
   const i = dias.indexOf(domingo);
-  const doCalendario = licaoDoCalendario(domingo);
+  const doCalendario = licaoDoCalendario(domingo, categoria);
 
   if (i >= 0) {
     const { numero, titulo } = separarTitulo(porDomingo.get(domingo)!);
     const seguinteDia = dias[i + 1];
     const seguinte = seguinteDia ? separarTitulo(porDomingo.get(seguinteDia)!) : null;
     return {
+      ...base,
+      ...detalhesDaLicao(chave, categoria, numero ?? i + 1),
       situacao: "ok",
       fonte: "cadastro",
       numero: numero ?? i + 1,
@@ -315,6 +325,9 @@ async function lerLicaoDaSemana(hoje: Date): Promise<ResumoDomingo["licao"]> {
 
   if (doCalendario) {
     return {
+      ...base,
+      objetivos: doCalendario.objetivos,
+      texto: doCalendario.texto,
       situacao: "ok",
       fonte: "calendario",
       numero: doCalendario.numero,
@@ -329,6 +342,9 @@ async function lerLicaoDaSemana(hoje: Date): Promise<ResumoDomingo["licao"]> {
   }
 
   return {
+    ...base,
+    objetivos: null,
+    texto: null,
     situacao: "sem-cadastro",
     fonte: null,
     numero: 0,
@@ -346,8 +362,19 @@ async function lerResumo(hoje: Date, domingo: Date, recorte: Recorte) {
   const inicio = soData(domingo);
   const hojeCivil = soData(hoje);
 
-  const [licao, classesTotal, iniciadas, presentes, visitantes, professores] = await Promise.all([
-    lerLicaoDaSemana(hoje),
+  /*
+   * "Este domingo" é hoje, se for domingo; senão, o que vem. "O próximo" é o
+   * seguinte a ele — o que a classe vai preparar depois.
+   */
+  const esteDomingo = proximoDomingo(soData(hoje).toISOString().slice(0, 10));
+  const depois = new Date(`${esteDomingo}T00:00:00Z`);
+  depois.setUTCDate(depois.getUTCDate() + 7);
+  const proximoDom = depois.toISOString().slice(0, 10);
+
+  const [licoes, proximas, classesTotal, iniciadas, presentes, visitantes, professores] = await Promise.all([
+    // Adultos (a referência do campo, usada na saudação), Jovens e Adolescentes.
+    Promise.all(CATEGORIAS_DO_CARD.map((c) => lerLicaoDoDomingo(esteDomingo, c.chave, c.rotulo))),
+    Promise.all(CATEGORIAS_DO_CARD.map((c) => lerLicaoDoDomingo(proximoDom, c.chave, c.rotulo))),
     prisma.classe.count({ where: { ativa: true, congId: recorte } }),
     prisma.frequencia
       .groupBy({ by: ["classeId"], where: { data: inicio, congId: recorte } })
@@ -366,7 +393,9 @@ async function lerResumo(hoje: Date, domingo: Date, recorte: Recorte) {
   ]);
 
   return {
-    licao,
+    licao: licoes[0],
+    licoes,
+    proximas,
     classesIniciadas: iniciadas,
     classesTotal,
     presentes,

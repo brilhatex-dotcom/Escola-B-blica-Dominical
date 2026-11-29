@@ -49,11 +49,15 @@ export default function LicoesPage() {
   const [criando, setCriando] = useState(false);
   const [emEdicao, setEmEdicao] = useState<Licao | null>(null);
   const [cadastrandoTrimestre, setCadastrandoTrimestre] = useState(false);
+  const [categoriaDoCadastro, setCategoriaDoCadastro] = useState("adultos");
 
   // O card do Dashboard manda para cá com ?cadastrar=1 quando o trimestre
   // ainda não tem lições: a janela já abre pronta.
   useEffect(() => {
-    if (podeMexer && new URLSearchParams(window.location.search).get("cadastrar") === "1") {
+    const params = new URLSearchParams(window.location.search);
+    if (podeMexer && params.get("cadastrar") === "1") {
+      const categoria = params.get("categoria");
+      if (categoria && CATEGORIAS_DE_CLASSE.some((c) => c.chave === categoria)) setCategoriaDoCadastro(categoria);
       setCadastrandoTrimestre(true);
     }
   }, [podeMexer]);
@@ -232,6 +236,7 @@ export default function LicoesPage() {
       <ModalTrimestre
         aberto={cadastrandoTrimestre}
         aoFechar={() => setCadastrandoTrimestre(false)}
+        categoriaInicial={categoriaDoCadastro}
         aoGravar={async (corpo) => {
           const problema = await gravar("/api/licoes/trimestre", "POST", corpo);
           if (!problema) {
