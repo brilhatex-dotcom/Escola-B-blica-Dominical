@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { AcessoProvider } from "@/components/acesso/AcessoProvider";
 import { AvisoDeSeguranca } from "@/components/dashboard/AvisoDeSeguranca";
+import { ChatDock } from "@/components/dashboard/ChatDock";
 import { Header } from "@/components/dashboard/Header";
 import { Sidebar } from "@/components/dashboard/Sidebar";
 import { SincronizacaoProvider } from "@/components/sync/SincronizacaoProvider";
@@ -100,6 +101,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         continuar subindo depois que o professor sai da Chamada.
       */}
       <SincronizacaoProvider />
+      <ChatDock />
       {/* ---------------- Ambiente ----------------
         Duas luzes muito difusas, fixas. Sao o que impede o painel de virar um
         retangulo azul chapado — a mesma profundidade do card de login, sem
