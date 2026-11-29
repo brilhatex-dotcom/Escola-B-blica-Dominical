@@ -579,7 +579,7 @@ export default function ChamadaPage() {
   const ausentes = valores.filter((v) => v === "falta").length;
   const justificadas = valores.filter((v) => v === "justificada").length;
   const comJustificada = Boolean(chamada?.justificadaDisponivel) || justificadas > 0;
-  const congregacaoDirigente = precisaEscolherCong ? congId : chamada?.classe.congId ??
+  const congregacaoDirigente = precisaEscolherCong ? congId : chamada?.classe.congregacao?.id ??
     (sessao?.congIds.length === 1 ? sessao.congIds[0] : null);
   const naoMarcados = (chamada?.alunos.length ?? 0) - marcas.size;
 
